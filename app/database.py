@@ -7,7 +7,7 @@ PostgreSQL ile uyumlu çalışacak şekilde yapılandırılmıştır.
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -25,6 +25,36 @@ def normalize_database_url(database_url: str) -> str:
     if database_url.startswith("postgresql://"):
         return "postgresql+psycopg://" + database_url[len("postgresql://") :]
     return database_url
+
+
+def ensure_users_columns_exist(engine: Engine) -> None:
+    """users tablosunda recovery_pin ve plain_password kolonlarının var olduğundan emin olur.
+
+    Render PostgreSQL veya diğer üretim/geliştirme ortamlarında eksik kolonlardan
+    kaynaklanan SQLAlchemy ProgrammingError hatalarını önlemek için otomatik ALTER TABLE çalıştırır.
+    """
+    try:
+        inspector = inspect(engine)
+        if "users" not in inspector.get_table_names():
+            return
+
+        existing_columns = {col["name"] for col in inspector.get_columns("users")}
+
+        with engine.begin() as conn:
+            if "plain_password" not in existing_columns:
+                try:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN plain_password VARCHAR(255)"))
+                except Exception:
+                    pass
+
+            if "recovery_pin" not in existing_columns:
+                try:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN recovery_pin VARCHAR(20) DEFAULT '000000'"))
+                except Exception:
+                    pass
+    except Exception:
+        # Veritabanı henüz hazır değilse veya bağlantı hatası varsa sessizce geç
+        pass
 
 
 def create_db_engine(database_url: str) -> Engine:
@@ -52,6 +82,9 @@ def create_db_engine(database_url: str) -> Engine:
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
 
+    # Otomatik şema kontrolü ve eksik kolon migrasyonu
+    ensure_users_columns_exist(engine)
+
     return engine
 
 
@@ -67,3 +100,4 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+

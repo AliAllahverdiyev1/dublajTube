@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}DublajTube{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <script>
+    (function () {
+      var t = localStorage.getItem("dublajtube_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  {% block head_extra %}{% endblock %}
+</head>
+<body data-csrf-cookie="{{ csrf_cookie_name }}">
+  <!-- Üst Gezinme Çubuğu -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn" id="sidebar-toggle-btn" type="button" aria-label="Menüyü Aç veya Kapat">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <a href="/" class="brand-logo">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </span>
+        <span class="brand-text">Dublaj<span>Tube</span></span>
+      </a>
+    </div>
+
+    <form class="topbar-search" action="/" method="get" role="search">
+      <div class="search-box">
+        <input
+          type="search"
+          name="q"
+          value="{{ search_query }}"
+          placeholder="Video, dublaj dili veya kanal ara..."
+          aria-label="Video ara"
+        >
+        <button type="submit" aria-label="Ara">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+      </div>
+    </form>
+
+    <div class="topbar-right">
+      <button class="icon-btn" type="button" onclick="window.toggleTheme()" title="Tema Değiştir" aria-label="Tema Değiştir">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+
+      {% if current_user %}
+        <a href="/yukle" class="btn btn-primary btn-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span class="hide-mobile">Video Yükle</span>
+        </a>
+
+        <div class="profile-menu-wrap">
+          <button type="button" class="profile-trigger" id="profile-menu-trigger" aria-label="Kullanıcı Menüsü">
+            <span class="avatar">
+              {% if current_user.avatar_url %}
+                <img src="{{ current_user.avatar_url }}" alt="{{ current_user.username }}">
+              {% else %}
+                {{ current_user.username[0]|upper }}
+              {% endif %}
+            </span>
+            <span class="hide-mobile" style="font-weight: 600; font-size: 0.88rem;">{{ current_user.username }}</span>
+          </button>
+
+          <div class="profile-dropdown" id="profile-dropdown">
+            <div class="dropdown-header">
+              <strong>{{ current_user.username }}</strong>
+              <span>{{ current_user.email }}</span>
+            </div>
+            <a href="/kanal/{{ current_user.username }}" class="dropdown-item">Kanalım</a>
+            <a href="/yukle" class="dropdown-item">Video Yükle</a>
+            <a href="/gecmis" class="dropdown-item">İzleme Geçmişi</a>
+            {% if current_user.role == "admin" %}
+              <a href="/yonetim" class="dropdown-item">Yönetim Paneli</a>
+            {% endif %}
+            <button type="button" class="dropdown-item" onclick="window.toggleTheme()">
+              <span id="theme-toggle-label">Açık Tema</span>
+            </button>
+            <button type="button" class="dropdown-item danger" id="logout-btn">Çıkış Yap</button>
+          </div>
+        </div>
+      {% else %}
+        <a href="/giris" class="btn btn-secondary btn-sm">Giriş Yap</a>
+        <a href="/kayit" class="btn btn-primary btn-sm hide-mobile">Kayıt Ol</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+  <div class="app-shell">
+    <!-- Sol Yan Menü -->
+    <aside class="sidebar" id="app-sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">Gezinti</div>
+        <a href="/" class="nav-link {% if active_nav == 'home' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>Ana Sayfa</span>
+        </a>
+        <a href="/kesfet" class="nav-link {% if active_nav == 'explore' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          <span>Keşfet</span>
+        </a>
+        <a href="/abonelikler" class="nav-link {% if active_nav == 'subscriptions' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Abonelikler</span>
+        </a>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-title">Kitaplığım</div>
+        <a href="/gecmis" class="nav-link {% if active_nav == 'history' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>İzleme Geçmişi</span>
+        </a>
+        <a href="/begenilenler" class="nav-link {% if active_nav == 'liked' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+          <span>Beğenilen Videolar</span>
+        </a>
+        <a href="/kanalim" class="nav-link {% if active_nav == 'channel' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          <span>Kanalım</span>
+        </a>
+      </div>
+
+      {% if current_user and current_user.role == "admin" %}
+      <div class="sidebar-section">
+        <div class="sidebar-title">Yönetim</div>
+        <a href="/yonetim" class="nav-link {% if active_nav == 'admin' %}active{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Yönetim Paneli</span>
+        </a>
+      </div>
+      {% endif %}
+    </aside>
+
+    <!-- Ana İçerik -->
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

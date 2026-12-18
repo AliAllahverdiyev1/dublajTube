@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "components/video_card.html" import render_video_card %}
+
+{% block title %}Keşfet — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="section-heading">
+    <h2>Keşfet</h2>
+    <div style="display:flex; gap:8px;">
+      <a href="/kesfet?sirala=popular{% if selected_category != 'Tümü' %}&kategori={{ selected_category|urlencode }}{% endif %}{% if selected_lang != 'Tümü' %}&dil={{ selected_lang|urlencode }}{% endif %}"
+         class="chip {% if sort_mode == 'popular' %}active{% endif %}">En Popüler</a>
+      <a href="/kesfet?sirala=latest{% if selected_category != 'Tümü' %}&kategori={{ selected_category|urlencode }}{% endif %}{% if selected_lang != 'Tümü' %}&dil={{ selected_lang|urlencode }}{% endif %}"
+         class="chip {% if sort_mode == 'latest' %}active{% endif %}">En Yeni</a>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="category-chips">
+      <a href="/kesfet?sirala={{ sort_mode }}{% if selected_lang != 'Tümü' %}&dil={{ selected_lang|urlencode }}{% endif %}"
+         class="chip {% if selected_category == 'Tümü' %}active{% endif %}">Tümü</a>
+      {% for cat in categories %}
+        <a href="/kesfet?sirala={{ sort_mode }}&kategori={{ cat|urlencode }}{% if selected_lang != 'Tümü' %}&dil={{ selected_lang|urlencode }}{% endif %}"
+           class="chip {% if selected_category == cat %}active{% endif %}">{{ cat }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if videos %}
+    <div class="video-grid">
+      {% for video in videos %}
+        {{ render_video_card(video) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>Bu kriterlere uygun video yok</h3>
+      <p>Farklı bir kategori veya sıralama seçeneği deneyebilirsiniz.</p>
+      <a href="/kesfet" class="btn btn-secondary">Tüm Videoları Göster</a>
+    </div>
+  {% endif %}
+{% endblock %}

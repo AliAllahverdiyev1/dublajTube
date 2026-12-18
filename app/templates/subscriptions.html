@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "components/video_card.html" import render_video_card %}
+
+{% block title %}Abonelikler — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="section-heading">
+    <h2>Aboneliklerim ({{ channels|length }})</h2>
+  </div>
+
+  {% if channels %}
+    <div style="display:flex; gap:12px; overflow-x:auto; padding-bottom:12px; margin-bottom:24px;">
+      {% for ch in channels %}
+        <a href="/kanal/{{ ch.username }}" class="panel" style="padding:12px 16px; display:flex; align-items:center; gap:10px; min-width:200px; flex-shrink:0;">
+          <span class="avatar">
+            {% if ch.avatar_url %}
+              <img src="{{ ch.avatar_url }}" alt="{{ ch.username }}">
+            {% else %}
+              {{ ch.username[0]|upper }}
+            {% endif %}
+          </span>
+          <div>
+            <strong style="display:block; font-size:0.92rem;">{{ ch.username }}</strong>
+            <span style="font-size:0.78rem; color:var(--text-secondary);">{{ ch.subscriber_count }} abone</span>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="section-heading">
+      <h2>Abone Olduğunuz Kanallardan Son Videolar</h2>
+    </div>
+    {% if videos %}
+      <div class="video-grid">
+        {% for video in videos %}
+          {{ render_video_card(video) }}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>Abone olduğunuz kanallarda henüz video yok</h3>
+        <p>İçerik üreticileri yeni video yüklediğinde burada görünecek.</p>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="empty-state">
+      <h3>Henüz hiçbir kanala abone değilsiniz</h3>
+      <p>Beğendiğiniz içerik üreticilerini keşfedip kanallarına abone olabilirsiniz.</p>
+      <a href="/kesfet" class="btn btn-primary">Kanalları Keşfet</a>
+    </div>
+  {% endif %}
+{% endblock %}

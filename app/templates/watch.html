@@ -1,0 +1,543 @@
+{% extends "base.html" %}
+
+{% block title %}{{ video.title }} — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="watch-layout">
+    <!-- Sol Sütun: Oynatıcı, Bilgiler, Yorumlar -->
+    <div>
+      <div class="player-container">
+        <video
+          id="video-player"
+          controls
+          preload="metadata"
+          {% if video.thumbnail_url %}poster="{{ video.thumbnail_url }}"{% endif %}
+        >
+          <source src="{{ video.video_url }}" type="{{ video_mime }}">
+          Tarayıcınız HTML5 video oynatmayı desteklemiyor.
+        </video>
+
+        <div class="player-toolbar">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="custom-play-btn">Oynat / Duraklat</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="custom-mute-btn">Sesi Kapat</button>
+            <input type="range" id="custom-volume-slider" min="0" max="1" step="0.05" value="1" aria-label="Ses düzeyi" style="width:90px;">
+          </div>
+
+          <div class="speed-controls">
+            <label for="playback-speed" style="color:var(--text-secondary);">Oynatma Hızı:</label>
+            <select id="playback-speed" class="form-control" style="width:auto; padding:4px 10px;">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x (Normal)</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="custom-fullscreen-btn">Tam Ekran</button>
+          </div>
+        </div>
+      </div>
+
+      <h1 class="watch-title" id="watch-video-title">{{ video.title }}</h1>
+
+      <div class="watch-bar">
+        <div class="creator-strip">
+          <a href="/kanal/{{ video.owner.username }}" class="avatar">
+            {% if video.owner.avatar_url %}
+              <img src="{{ video.owner.avatar_url }}" alt="{{ video.owner.username }}">
+            {% else %}
+              {{ video.owner.username[0]|upper }}
+            {% endif %}
+          </a>
+          <div>
+            <a href="/kanal/{{ video.owner.username }}" style="font-weight:700; display:block;">{{ video.owner.username }}</a>
+            <span style="font-size:0.82rem; color:var(--text-secondary);">
+              <strong id="watch-sub-count">{{ stats.subscriber_count }}</strong> abone
+            </span>
+          </div>
+
+          {% if not is_own_channel %}
+            {% if current_user %}
+              <button
+                type="button"
+                class="btn {% if stats.is_subscribed %}btn-subscribed{% else %}btn-primary{% endif %} btn-sm"
+                id="watch-subscribe-btn"
+                data-channel-id="{{ video.owner.id }}"
+                style="margin-left:8px;"
+              >
+                {% if stats.is_subscribed %}Abone Olundu{% else %}Abone Ol{% endif %}
+              </button>
+            {% else %}
+              <a href="/giris?sonraki=/izle/{{ video.id }}" class="btn btn-primary btn-sm" style="margin-left:8px;">Abone Ol</a>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div class="watch-actions">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm {% if stats.is_liked %}btn-liked{% endif %}"
+            id="like-btn"
+            data-authenticated="{{ 'true' if current_user else 'false' }}"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
+            </svg>
+            <span id="like-btn-label">{% if stats.is_liked %}Beğenildi{% else %}Beğen{% endif %}</span>
+            (<strong id="like-count">{{ stats.like_count }}</strong>)
+          </button>
+
+          <button type="button" class="btn btn-secondary btn-sm" id="share-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+            Paylaş
+          </button>
+
+          {% if can_manage_video %}
+            <button type="button" class="btn btn-secondary btn-sm" id="open-edit-video-btn">Düzenle</button>
+            <button type="button" class="btn btn-danger btn-sm" id="delete-video-btn">Sil</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="description-box">
+        <div class="description-stats">
+          <span><span id="watch-view-count">{{ video.view_count }}</span> görüntüleme</span>
+          <span>•</span>
+          <span>{{ created_at_full }}</span>
+          <span class="tag-pill" id="watch-category-badge">{{ video.category }}</span>
+          <span class="tag-pill" id="watch-lang-badge">{{ video.language_pair }}</span>
+        </div>
+        <p class="description-text" id="watch-video-description">{{ video.description if video.description else "Bu video için açıklama girilmemiş." }}</p>
+      </div>
+
+      <!-- Yorumlar Bölümü -->
+      <section class="comments-section">
+        <h2 style="font-size:1.15rem; margin:0 0 14px;">Yorumlar (<span id="comment-count">{{ comments|length }}</span>)</h2>
+
+        {% if current_user %}
+          <form id="comment-form" class="comment-form">
+            <textarea
+              id="comment-input"
+              class="form-control"
+              maxlength="1000"
+              placeholder="Video hakkında düşüncelerinizi paylaşın..."
+              required
+            ></textarea>
+            <div style="display:flex; justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary btn-sm" id="comment-submit-btn">Yorum Yap</button>
+            </div>
+          </form>
+        {% else %}
+          <div class="alert alert-info">
+            Yorum yapabilmek için <a href="/giris?sonraki=/izle/{{ video.id }}" style="color:var(--brand-primary); font-weight:700;">giriş yapın</a>.
+          </div>
+        {% endif %}
+
+        <div class="comment-list" id="comment-list">
+          {% for comment in comments %}
+            <div class="comment-item" data-comment-id="{{ comment.id }}">
+              <a href="/kanal/{{ comment.username }}" class="avatar avatar-sm">
+                {% if comment.avatar_url %}
+                  <img src="{{ comment.avatar_url }}" alt="{{ comment.username }}">
+                {% else %}
+                  {{ comment.username[0]|upper }}
+                {% endif %}
+              </a>
+              <div class="comment-body">
+                <div class="comment-header">
+                  <div>
+                    <a href="/kanal/{{ comment.username }}" class="comment-author">{{ comment.username }}</a>
+                    <span class="comment-date">{{ comment.created_at_relative }}</span>
+                  </div>
+                  {% if comment.can_delete %}
+                    <button type="button" class="btn btn-ghost btn-sm delete-comment-btn" data-comment-id="{{ comment.id }}">Sil</button>
+                  {% endif %}
+                </div>
+                <p class="comment-text">{{ comment.content }}</p>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Sağ Sütun: İlgili Videolar -->
+    <aside>
+      <h3 style="margin:0 0 14px; font-size:1.05rem;">İlgili Videolar</h3>
+      {% if related_videos %}
+        <div class="related-list">
+          {% for rel in related_videos %}
+            <a href="/izle/{{ rel.id }}" class="related-card">
+              <div class="thumb-box">
+                {% if rel.thumbnail_url %}
+                  <img src="{{ rel.thumbnail_url }}" alt="{{ rel.title }}" loading="lazy">
+                {% else %}
+                  <div class="thumb-placeholder">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  </div>
+                {% endif %}
+                {% if rel.duration_formatted %}
+                  <span class="badge-duration">{{ rel.duration_formatted }}</span>
+                {% endif %}
+              </div>
+              <div>
+                <h4>{{ rel.title }}</h4>
+                <div class="video-card-meta">
+                  <span>{{ rel.owner.username }}</span>
+                  <span>{{ rel.view_count_formatted }} görüntüleme</span>
+                  <span>{{ rel.language_pair }}</span>
+                </div>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--text-secondary); font-size:0.9rem;">Henüz başka ilgili video bulunmuyor.</p>
+      {% endif %}
+    </aside>
+  </div>
+
+  {% if can_manage_video %}
+    <!-- Video Düzenleme Penceresi -->
+    <div class="modal-backdrop" id="edit-video-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Videoyu Düzenle</h3>
+          <button type="button" class="icon-btn" id="close-edit-video-modal">✕</button>
+        </div>
+        <form id="edit-video-form">
+          <div class="form-group">
+            <label class="form-label" for="edit-video-title">Başlık</label>
+            <input class="form-control" type="text" id="edit-video-title" value="{{ video.title }}" minlength="2" maxlength="150" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-video-category">Kategori</label>
+            <select class="form-control" id="edit-video-category" required>
+              {% for cat in categories %}
+                <option value="{{ cat }}" {% if cat == video.category %}selected{% endif %}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-video-lang">Dil Çifti</label>
+            <select class="form-control" id="edit-video-lang" required>
+              {% for lp in language_pairs %}
+                <option value="{{ lp }}" {% if lp == video.language_pair %}selected{% endif %}>{{ lp }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-video-desc">Açıklama</label>
+            <textarea class="form-control" id="edit-video-desc" maxlength="5000">{{ video.description }}</textarea>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-ghost" id="cancel-edit-video-modal">İptal</button>
+            <button type="submit" class="btn btn-primary" id="save-video-edit-btn">Kaydet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const videoId = {{ video.id }};
+    const player = document.getElementById("video-player");
+    const playBtn = document.getElementById("custom-play-btn");
+    const muteBtn = document.getElementById("custom-mute-btn");
+    const volumeSlider = document.getElementById("custom-volume-slider");
+    const speedSelect = document.getElementById("playback-speed");
+    const fullscreenBtn = document.getElementById("custom-fullscreen-btn");
+
+    // İzlenme sayacını oynatma başladığında bir kez bildir
+    let viewRecorded = false;
+    async function recordViewOnce() {
+      if (viewRecorded) return;
+      viewRecorded = true;
+      try {
+        const res = await window.apiFetch(`/api/videos/${videoId}/view`, { method: "POST" });
+        const countEl = document.getElementById("watch-view-count");
+        if (countEl && typeof res.view_count === "number") {
+          countEl.textContent = res.view_count;
+        }
+      } catch (_) {}
+    }
+
+    if (player) {
+      player.addEventListener("play", recordViewOnce);
+
+      playBtn.addEventListener("click", () => {
+        if (player.paused) player.play();
+        else player.pause();
+      });
+
+      muteBtn.addEventListener("click", () => {
+        player.muted = !player.muted;
+        muteBtn.textContent = player.muted ? "Sesi Aç" : "Sesi Kapat";
+      });
+
+      volumeSlider.addEventListener("input", () => {
+        player.volume = parseFloat(volumeSlider.value);
+        player.muted = player.volume === 0;
+        muteBtn.textContent = player.muted ? "Sesi Aç" : "Sesi Kapat";
+      });
+
+      speedSelect.addEventListener("change", () => {
+        player.playbackRate = parseFloat(speedSelect.value);
+      });
+
+      fullscreenBtn.addEventListener("click", () => {
+        if (player.requestFullscreen) player.requestFullscreen();
+      });
+    }
+
+    // Beğeni butonu
+    const likeBtn = document.getElementById("like-btn");
+    if (likeBtn) {
+      likeBtn.addEventListener("click", async () => {
+        if (likeBtn.dataset.authenticated !== "true") {
+          window.location.href = `/giris?sonraki=/izle/${videoId}`;
+          return;
+        }
+        likeBtn.disabled = true;
+        try {
+          const res = await window.apiFetch(`/api/videos/${videoId}/like`, { method: "POST" });
+          document.getElementById("like-count").textContent = res.like_count;
+          document.getElementById("like-btn-label").textContent = res.liked ? "Beğenildi" : "Beğen";
+          likeBtn.classList.toggle("btn-liked", res.liked);
+          window.showToast(res.message, "success");
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          likeBtn.disabled = false;
+        }
+      });
+    }
+
+    // Paylaş butonu
+    const shareBtn = document.getElementById("share-btn");
+    if (shareBtn) {
+      shareBtn.addEventListener("click", async () => {
+        const url = window.location.href;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(url);
+          } else {
+            const tmp = document.createElement("input");
+            tmp.value = url;
+            document.body.appendChild(tmp);
+            tmp.select();
+            document.execCommand("copy");
+            tmp.remove();
+          }
+          window.showToast("Video bağlantısı panoya kopyalandı!", "success");
+        } catch (_) {
+          window.showToast("Bağlantı kopyalanamadı.", "error");
+        }
+      });
+    }
+
+    // Abone ol butonu
+    const subBtn = document.getElementById("watch-subscribe-btn");
+    if (subBtn) {
+      subBtn.addEventListener("click", async () => {
+        const channelId = subBtn.dataset.channelId;
+        subBtn.disabled = true;
+        try {
+          const res = await window.apiFetch(`/api/users/${channelId}/subscribe`, { method: "POST" });
+          document.getElementById("watch-sub-count").textContent = res.subscriber_count;
+          if (res.subscribed) {
+            subBtn.textContent = "Abone Olundu";
+            subBtn.className = "btn btn-subscribed btn-sm";
+          } else {
+            subBtn.textContent = "Abone Ol";
+            subBtn.className = "btn btn-primary btn-sm";
+          }
+          window.showToast(res.message, "success");
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          subBtn.disabled = false;
+        }
+      });
+    }
+
+    // XSS'e karşı güvenli DOM yorum öğesi üretici
+    function buildCommentElement(comment) {
+      const wrap = document.createElement("div");
+      wrap.className = "comment-item";
+      wrap.dataset.commentId = String(comment.id);
+
+      const avatarLink = document.createElement("a");
+      avatarLink.href = `/kanal/${encodeURIComponent(comment.username)}`;
+      avatarLink.className = "avatar avatar-sm";
+      if (comment.avatar_url) {
+        const img = document.createElement("img");
+        img.src = comment.avatar_url;
+        img.alt = comment.username;
+        avatarLink.appendChild(img);
+      } else {
+        avatarLink.textContent = (comment.username[0] || "K").toUpperCase();
+      }
+
+      const body = document.createElement("div");
+      body.className = "comment-body";
+
+      const header = document.createElement("div");
+      header.className = "comment-header";
+
+      const leftInfo = document.createElement("div");
+      const authorLink = document.createElement("a");
+      authorLink.href = `/kanal/${encodeURIComponent(comment.username)}`;
+      authorLink.className = "comment-author";
+      authorLink.textContent = comment.username;
+
+      const dateSpan = document.createElement("span");
+      dateSpan.className = "comment-date";
+      dateSpan.textContent = comment.created_at_relative || "Az önce";
+
+      leftInfo.appendChild(authorLink);
+      leftInfo.appendChild(dateSpan);
+      header.appendChild(leftInfo);
+
+      if (comment.can_delete) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-ghost btn-sm delete-comment-btn";
+        delBtn.dataset.commentId = String(comment.id);
+        delBtn.textContent = "Sil";
+        delBtn.addEventListener("click", () => handleDeleteComment(comment.id, wrap));
+        header.appendChild(delBtn);
+      }
+
+      const textP = document.createElement("p");
+      textP.className = "comment-text";
+      textP.textContent = comment.content;
+
+      body.appendChild(header);
+      body.appendChild(textP);
+      wrap.appendChild(avatarLink);
+      wrap.appendChild(body);
+      return wrap;
+    }
+
+    async function handleDeleteComment(commentId, element) {
+      try {
+        const res = await window.apiFetch(`/api/comments/${commentId}`, { method: "DELETE" });
+        if (element) element.remove();
+        const cntEl = document.getElementById("comment-count");
+        if (cntEl) cntEl.textContent = String(Math.max(0, parseInt(cntEl.textContent || "1", 10) - 1));
+        window.showToast(res.message, "success");
+      } catch (err) {
+        window.showToast(err.message, "error");
+      }
+    }
+
+    document.querySelectorAll(".delete-comment-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.commentId;
+        const item = btn.closest(".comment-item");
+        handleDeleteComment(id, item);
+      });
+    });
+
+    const commentForm = document.getElementById("comment-form");
+    if (commentForm) {
+      commentForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("comment-input");
+        const content = input.value.trim();
+        if (!content) {
+          window.showToast("Lütfen boş yorum göndermeyin.", "error");
+          return;
+        }
+        const btn = document.getElementById("comment-submit-btn");
+        btn.disabled = true;
+        try {
+          const res = await window.apiFetch(`/api/videos/${videoId}/comments`, {
+            method: "POST",
+            body: JSON.stringify({ content }),
+          });
+          const list = document.getElementById("comment-list");
+          list.prepend(buildCommentElement(res.comment));
+          input.value = "";
+          const cntEl = document.getElementById("comment-count");
+          if (cntEl) cntEl.textContent = String(parseInt(cntEl.textContent || "0", 10) + 1);
+          window.showToast(res.message, "success");
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    // Video düzenleme / silme (sahip veya yönetici)
+    const editModal = document.getElementById("edit-video-modal");
+    const openEditBtn = document.getElementById("open-edit-video-btn");
+    const closeEditBtn = document.getElementById("close-edit-video-modal");
+    const cancelEditBtn = document.getElementById("cancel-edit-video-modal");
+    const editForm = document.getElementById("edit-video-form");
+    const deleteVideoBtn = document.getElementById("delete-video-btn");
+
+    if (openEditBtn && editModal) openEditBtn.addEventListener("click", () => editModal.classList.add("open"));
+    if (closeEditBtn && editModal) closeEditBtn.addEventListener("click", () => editModal.classList.remove("open"));
+    if (cancelEditBtn && editModal) cancelEditBtn.addEventListener("click", () => editModal.classList.remove("open"));
+
+    if (editForm) {
+      editForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const saveBtn = document.getElementById("save-video-edit-btn");
+        saveBtn.disabled = true;
+        try {
+          const res = await window.apiFetch(`/api/videos/${videoId}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              title: document.getElementById("edit-video-title").value.trim(),
+              category: document.getElementById("edit-video-category").value,
+              language_pair: document.getElementById("edit-video-lang").value,
+              description: document.getElementById("edit-video-desc").value.trim(),
+            }),
+          });
+          document.getElementById("watch-video-title").textContent = res.video.title;
+          document.getElementById("watch-category-badge").textContent = res.video.category;
+          document.getElementById("watch-lang-badge").textContent = res.video.language_pair;
+          document.getElementById("watch-video-description").textContent =
+            res.video.description || "Bu video için açıklama girilmemiş.";
+          editModal.classList.remove("open");
+          window.showToast(res.message, "success");
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    }
+
+    if (deleteVideoBtn) {
+      deleteVideoBtn.addEventListener("click", async () => {
+        if (!window.confirm("Bu videoyu kalıcı olarak silmek istediğinize emin misiniz?")) {
+          return;
+        }
+        deleteVideoBtn.disabled = true;
+        try {
+          const res = await window.apiFetch(`/api/videos/${videoId}`, { method: "DELETE" });
+          window.showToast(res.message, "success");
+          setTimeout(() => {
+            window.location.href = "/kanalim";
+          }, 500);
+        } catch (err) {
+          window.showToast(err.message, "error");
+          deleteVideoBtn.disabled = false;
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

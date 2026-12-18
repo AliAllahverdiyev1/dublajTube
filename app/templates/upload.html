@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Video Yükle — DublajTube{% endblock %}
+
+{% block content %}
+  <div style="max-width:740px; margin:0 auto;">
+    <div class="section-heading">
+      <h2>Yeni Video Yükle</h2>
+    </div>
+
+    <div class="panel">
+      <div id="upload-error" class="alert alert-danger" style="display:none;"></div>
+
+      <form id="upload-form">
+        <div class="form-group">
+          <label class="form-label">Video Dosyası (MP4, WebM veya MOV — En fazla {{ max_video_mb }} MB)</label>
+          <div class="dropzone" id="video-dropzone">
+            <p style="margin:0 0 8px; font-weight:600;" id="video-file-label">Videoyu buraya sürükleyip bırakın veya seçmek için tıklayın</p>
+            <span style="font-size:0.82rem; color:var(--text-secondary);">Desteklenen formatlar: .mp4, .webm, .mov</span>
+            <input type="file" id="video-file-input" name="video_file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" style="display:none;" required>
+          </div>
+          <input type="hidden" id="duration-seconds-input" name="duration_seconds" value="">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="title">Video Başlığı</label>
+          <input class="form-control" type="text" id="title" name="title" minlength="2" maxlength="150" required placeholder="Örn: Anime Sahnesi Türkçe Dublaj Çalışması">
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+          <div class="form-group">
+            <label class="form-label" for="category">Kategori</label>
+            <select class="form-control" id="category" name="category" required>
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="language_pair">Dil Çifti</label>
+            <select class="form-control" id="language_pair" name="language_pair" required>
+              {% for lp in language_pairs %}
+                <option value="{{ lp }}">{{ lp }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="description">Açıklama</label>
+          <textarea class="form-control" id="description" name="description" maxlength="5000" placeholder="Video içeriği, seslendirenler ve kullanılan kaynaklar hakkında bilgi yazın..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="thumbnail-file-input">Küçük Resim / Kapak Görseli (İsteğe bağlı, en fazla {{ max_thumbnail_mb }} MB)</label>
+          <input class="form-control" type="file" id="thumbnail-file-input" name="thumbnail_file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          <img id="thumbnail-preview" alt="Kapak önizleme" style="display:none; margin-top:10px; max-height:160px; border-radius:10px; border:1px solid var(--border-color);">
+        </div>
+
+        <div class="progress-wrap" id="upload-progress-wrap">
+          <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:6px;">
+            <span>Video yükleniyor...</span>
+            <strong id="upload-progress-text">%0</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="upload-progress-fill"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
+          <a href="/" class="btn btn-ghost">İptal</a>
+          <button type="submit" class="btn btn-primary" id="upload-submit-btn">Videoyu Yayınla</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const dropzone = document.getElementById("video-dropzone");
+    const videoInput = document.getElementById("video-file-input");
+    const fileLabel = document.getElementById("video-file-label");
+    const durationInput = document.getElementById("duration-seconds-input");
+    const thumbInput = document.getElementById("thumbnail-file-input");
+    const thumbPreview = document.getElementById("thumbnail-preview");
+    const form = document.getElementById("upload-form");
+    const errBox = document.getElementById("upload-error");
+    const progressWrap = document.getElementById("upload-progress-wrap");
+    const progressFill = document.getElementById("upload-progress-fill");
+    const progressText = document.getElementById("upload-progress-text");
+    const submitBtn = document.getElementById("upload-submit-btn");
+
+    function handleSelectedVideo(file) {
+      if (!file) return;
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      fileLabel.textContent = `Seçilen dosya: ${file.name} (${mb} MB)`;
+
+      // Tarayıcı üzerinden video süresini otomatik algıla
+      const tempVideo = document.createElement("video");
+      tempVideo.preload = "metadata";
+      tempVideo.onloadedmetadata = () => {
+        URL.revokeObjectURL(tempVideo.src);
+        if (Number.isFinite(tempVideo.duration) && tempVideo.duration > 0) {
+          durationInput.value = Math.round(tempVideo.duration);
+        }
+      };
+      tempVideo.src = URL.createObjectURL(file);
+    }
+
+    dropzone.addEventListener("click", () => videoInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        videoInput.files = e.dataTransfer.files;
+        handleSelectedVideo(e.dataTransfer.files[0]);
+      }
+    });
+    videoInput.addEventListener("change", () => {
+      if (videoInput.files && videoInput.files[0]) {
+        handleSelectedVideo(videoInput.files[0]);
+      }
+    });
+
+    thumbInput.addEventListener("change", () => {
+      const file = thumbInput.files && thumbInput.files[0];
+      if (!file) {
+        thumbPreview.style.display = "none";
+        return;
+      }
+      thumbPreview.src = URL.createObjectURL(file);
+      thumbPreview.style.display = "block";
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+
+      if (!videoInput.files || !videoInput.files[0]) {
+        errBox.textContent = "Lütfen yüklenecek bir video dosyası seçin.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("title", document.getElementById("title").value.trim());
+      fd.append("description", document.getElementById("description").value.trim());
+      fd.append("category", document.getElementById("category").value);
+      fd.append("language_pair", document.getElementById("language_pair").value);
+      if (durationInput.value) {
+        fd.append("duration_seconds", durationInput.value);
+      }
+      fd.append("video_file", videoInput.files[0]);
+      if (thumbInput.files && thumbInput.files[0]) {
+        fd.append("thumbnail_file", thumbInput.files[0]);
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner"></span> Yükleniyor...';
+      progressWrap.classList.add("visible");
+      progressFill.style.width = "0%";
+      progressText.textContent = "%0";
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/videos", true);
+      xhr.setRequestHeader("X-CSRF-Token", window.getCsrfToken());
+      xhr.withCredentials = true;
+
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          const pct = Math.round((evt.loaded / evt.total) * 100);
+          progressFill.style.width = `${pct}%`;
+          progressText.textContent = `%${pct}`;
+        }
+      };
+
+      xhr.onload = () => {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Videoyu Yayınla";
+        let resp = null;
+        try {
+          resp = JSON.parse(xhr.responseText);
+        } catch (_) {}
+
+        if (xhr.status >= 200 && xhr.status < 300 && resp && resp.video) {
+          window.showToast("Video başarıyla yüklendi!", "success");
+          window.location.href = `/izle/${resp.video.id}`;
+        } else {
+          errBox.textContent = (resp && resp.detail) || "Video yüklenirken bir hata oluştu.";
+          errBox.style.display = "block";
+        }
+      };
+
+      xhr.onerror = () => {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Videoyu Yayınla";
+        errBox.textContent = "Ağ bağlantısı hatası nedeniyle yükleme tamamlanamadı.";
+        errBox.style.display = "block";
+      };
+
+      xhr.send(fd);
+    });
+  });
+</script>
+{% endblock %}

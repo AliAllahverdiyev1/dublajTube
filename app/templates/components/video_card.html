@@ -1,0 +1,39 @@
+{% macro render_video_card(video) %}
+<article class="video-card">
+  <a href="/izle/{{ video.id }}" class="thumb-box" aria-label="{{ video.title }}">
+    {% if video.thumbnail_url %}
+      <img src="{{ video.thumbnail_url }}" alt="{{ video.title }}" loading="lazy">
+    {% else %}
+      <div class="thumb-placeholder">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" opacity="0.85">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <span>{{ video.category }}</span>
+      </div>
+    {% endif %}
+    <span class="badge-lang">{{ video.language_pair }}</span>
+    {% if video.duration_formatted %}
+      <span class="badge-duration">{{ video.duration_formatted }}</span>
+    {% endif %}
+  </a>
+
+  <div class="video-card-body">
+    <a href="/kanal/{{ video.owner.username }}" class="avatar" title="{{ video.owner.username }}">
+      {% if video.owner.avatar_url %}
+        <img src="{{ video.owner.avatar_url }}" alt="{{ video.owner.username }}">
+      {% else %}
+        {{ video.owner.username[0]|upper }}
+      {% endif %}
+    </a>
+    <div class="video-card-info">
+      <a href="/izle/{{ video.id }}">
+        <h3 class="video-card-title">{{ video.title }}</h3>
+      </a>
+      <div class="video-card-meta">
+        <a href="/kanal/{{ video.owner.username }}" class="video-card-creator">{{ video.owner.username }}</a>
+        <span>{{ video.view_count_formatted }} görüntüleme • {{ video.created_at_relative }}</span>
+      </div>
+    </div>
+  </div>
+</article>
+{% endmacro %}

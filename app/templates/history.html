@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "components/video_card.html" import render_video_card %}
+
+{% block title %}İzleme Geçmişi — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="section-heading">
+    <h2>İzleme Geçmişi</h2>
+    {% if videos %}
+      <button type="button" class="btn btn-danger btn-sm" id="clear-history-btn">Tüm Geçmişi Temizle</button>
+    {% endif %}
+  </div>
+
+  {% if videos %}
+    <div class="video-grid" id="history-grid">
+      {% for video in videos %}
+        <div class="history-item-wrap" data-video-id="{{ video.id }}">
+          {{ render_video_card(video) }}
+          <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; font-size:0.8rem; color:var(--text-muted);">
+            <span>İzlendi: {{ video.watched_at_relative }}</span>
+            <button type="button" class="btn btn-ghost btn-sm remove-history-btn" data-video-id="{{ video.id }}">Kaldır</button>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>İzleme geçmişiniz boş</h3>
+      <p>İzlediğiniz videolar otomatik olarak burada listelenir.</p>
+      <a href="/" class="btn btn-primary">Videolara Göz At</a>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".remove-history-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const videoId = btn.dataset.videoId;
+        try {
+          const res = await window.apiFetch(`/api/users/me/history/${videoId}`, { method: "DELETE" });
+          const card = btn.closest(".history-item-wrap");
+          if (card) card.remove();
+          window.showToast(res.message, "success");
+          if (!document.querySelector(".history-item-wrap")) {
+            window.location.reload();
+          }
+        } catch (err) {
+          window.showToast(err.message, "error");
+        }
+      });
+    });
+
+    const clearBtn = document.getElementById("clear-history-btn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", async () => {
+        try {
+          const res = await window.apiFetch("/api/users/me/history", { method: "DELETE" });
+          window.showToast(res.message, "success");
+          setTimeout(() => window.location.reload(), 400);
+        } catch (err) {
+          window.showToast(err.message, "error");
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

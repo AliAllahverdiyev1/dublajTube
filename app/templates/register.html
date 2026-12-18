@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Kayıt Ol — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="auth-wrap">
+    <div class="panel">
+      <h1 style="margin:0 0 6px; font-size:1.5rem;">Yeni Hesap Oluştur</h1>
+      <p style="margin:0 0 20px; color:var(--text-secondary); font-size:0.92rem;">
+        Ücretsiz DublajTube kanalınızı açın ve dublaj içeriklerinizi paylaşmaya başlayın.
+      </p>
+
+      <div id="register-error" class="alert alert-danger" style="display:none;"></div>
+
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="username">Kullanıcı Adı (Kanal Adı)</label>
+          <input class="form-control" type="text" id="username" name="username" required minlength="3" maxlength="30" placeholder="ornek_kanal">
+          <small style="color:var(--text-muted); font-size:0.78rem;">3-30 karakter; harf, rakam, _, -, . kullanılabilir.</small>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="email">E-posta Adresi</label>
+          <input class="form-control" type="email" id="email" name="email" required autocomplete="email" placeholder="ornek@eposta.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Parola</label>
+          <input class="form-control" type="password" id="password" name="password" required minlength="8" autocomplete="new-password" placeholder="En az 8 karakter (harf + rakam)">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password_confirm">Parola Tekrarı</label>
+          <input class="form-control" type="password" id="password_confirm" name="password_confirm" required minlength="8" autocomplete="new-password" placeholder="Parolanızı tekrar girin">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;" id="register-submit-btn">
+          Kayıt Ol
+        </button>
+      </form>
+
+      <div style="margin:20px 0; text-align:center; color:var(--text-muted); font-size:0.85rem;">veya</div>
+
+      {% if google_oauth_enabled %}
+        <a href="/api/auth/google/login" class="btn btn-secondary" style="width:100%;">
+          Google ile Kayıt Ol / Devam Et
+        </a>
+      {% else %}
+        <div class="alert alert-info" style="margin-bottom:0;">
+          <strong>Google ile Kayıt Yapılandırılmadı:</strong> Google OAuth 2.0 için <code>.env</code> dosyasında
+          <code>GOOGLE_CLIENT_ID</code> ve <code>GOOGLE_CLIENT_SECRET</code> tanımlayın.
+        </div>
+      {% endif %}
+
+      <p style="margin:20px 0 0; text-align:center; color:var(--text-secondary); font-size:0.9rem;">
+        Zaten hesabınız var mı? <a href="/giris" style="color:var(--brand-primary); font-weight:600;">Giriş Yapın</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("register-form");
+    const errBox = document.getElementById("register-error");
+    const submitBtn = document.getElementById("register-submit-btn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.style.display = "none";
+
+      const username = document.getElementById("username").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const password_confirm = document.getElementById("password_confirm").value;
+
+      if (password !== password_confirm) {
+        errBox.textContent = "Parola ve parola tekrarı eşleşmiyor.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner"></span> Hesap oluşturuluyor...';
+
+      try {
+        await window.apiFetch("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ username, email, password, password_confirm }),
+        });
+        window.showToast("Kayıt başarılı! DublajTube'a hoş geldiniz.", "success");
+        window.location.href = "/";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = "block";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Kayıt Ol";
+      }
+    });
+  });
+</script>
+{% endblock %}

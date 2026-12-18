@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block title %}Yönetim Paneli — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="section-heading">
+    <h2>Yönetim Paneli</h2>
+    <span class="tag-pill">Yönetici Yetkisi Aktif</span>
+  </div>
+
+  <!-- İstatistik Kartları -->
+  <section class="stats-grid" id="admin-stats-grid">
+    <div class="stat-card"><div class="stat-label">Toplam Kullanıcı</div><div class="stat-value" id="stat-users">-</div></div>
+    <div class="stat-card"><div class="stat-label">Engelli Hesap</div><div class="stat-value" id="stat-blocked">-</div></div>
+    <div class="stat-card"><div class="stat-label">Toplam Video</div><div class="stat-value" id="stat-videos">-</div></div>
+    <div class="stat-card"><div class="stat-label">Toplam İzlenme</div><div class="stat-value" id="stat-views">-</div></div>
+    <div class="stat-card"><div class="stat-label">Toplam Yorum</div><div class="stat-value" id="stat-comments">-</div></div>
+    <div class="stat-card"><div class="stat-label">Toplam Beğeni</div><div class="stat-value" id="stat-likes">-</div></div>
+  </section>
+
+  <!-- Sekmeler -->
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-admin-tab="panel-users">Kullanıcılar</button>
+    <button type="button" class="tab-btn" data-admin-tab="panel-videos">Videolar</button>
+    <button type="button" class="tab-btn" data-admin-tab="panel-comments">Yorum Moderasyonu</button>
+  </div>
+
+  <!-- Kullanıcılar Tablosu -->
+  <div id="panel-users" class="admin-tab-pane">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Kullanıcı Adı</th>
+            <th>E-posta</th>
+            <th>Rol</th>
+            <th>Durum</th>
+            <th>İşlemler</th>
+          </tr>
+        </thead>
+        <tbody id="admin-users-tbody">
+          <tr><td colspan="6">Yükleniyor...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Videolar Tablosu -->
+  <div id="panel-videos" class="admin-tab-pane" style="display:none;">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Başlık</th>
+            <th>Kanal</th>
+            <th>Kategori / Dil</th>
+            <th>İzlenme</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="admin-videos-tbody">
+          <tr><td colspan="6">Yükleniyor...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Yorumlar Tablosu -->
+  <div id="panel-comments" class="admin-tab-pane" style="display:none;">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Yazar</th>
+            <th>Video</th>
+            <th>Yorum</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="admin-comments-tbody">
+          <tr><td colspan="5">Yükleniyor...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const currentAdminId = {{ current_user.id }};
+
+    document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-admin-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".admin-tab-pane").forEach((p) => (p.style.display = "none"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.adminTab).style.display = "block";
+      });
+    });
+
+    async function loadStats() {
+      const s = await window.apiFetch("/api/admin/stats");
+      document.getElementById("stat-users").textContent = s.total_users;
+      document.getElementById("stat-blocked").textContent = s.blocked_users;
+      document.getElementById("stat-videos").textContent = s.total_videos;
+      document.getElementById("stat-views").textContent = s.total_views;
+      document.getElementById("stat-comments").textContent = s.total_comments;
+      document.getElementById("stat-likes").textContent = s.total_likes;
+    }
+
+    async function loadUsers() {
+      const data = await window.apiFetch("/api/admin/users");
+      const tbody = document.getElementById("admin-users-tbody");
+      tbody.innerHTML = "";
+
+      data.users.forEach((u) => {
+        const tr = document.createElement("tr");
+
+        const tdId = document.createElement("td");
+        tdId.textContent = String(u.id);
+
+        const tdName = document.createElement("td");
+        const link = document.createElement("a");
+        link.href = `/kanal/${encodeURIComponent(u.username)}`;
+        link.textContent = u.username;
+        link.style.fontWeight = "600";
+        tdName.appendChild(link);
+
+        const tdEmail = document.createElement("td");
+        tdEmail.textContent = u.email;
+
+        const tdRole = document.createElement("td");
+        const roleSelect = document.createElement("select");
+        roleSelect.className = "form-control";
+        roleSelect.style.width = "auto";
+        roleSelect.style.padding = "4px 8px";
+        roleSelect.disabled = u.id === currentAdminId;
+        ["user", "admin"].forEach((r) => {
+          const opt = document.createElement("option");
+          opt.value = r;
+          opt.textContent = r === "admin" ? "Yönetici" : "Kullanıcı";
+          opt.selected = u.role === r;
+          roleSelect.appendChild(opt);
+        });
+        roleSelect.addEventListener("change", async () => {
+          try {
+            const res = await window.apiFetch(`/api/admin/users/${u.id}/role`, {
+              method: "PATCH",
+              body: JSON.stringify({ role: roleSelect.value }),
+            });
+            window.showToast(res.message, "success");
+          } catch (err) {
+            window.showToast(err.message, "error");
+            loadUsers();
+          }
+        });
+        tdRole.appendChild(roleSelect);
+
+        const tdStatus = document.createElement("td");
+        tdStatus.textContent = u.is_blocked ? "Engelli" : "Aktif";
+        tdStatus.style.color = u.is_blocked ? "var(--danger)" : "var(--success)";
+        tdStatus.style.fontWeight = "600";
+
+        const tdActions = document.createElement("td");
+        if (u.id !== currentAdminId) {
+          const blockBtn = document.createElement("button");
+          blockBtn.type = "button";
+          blockBtn.className = u.is_blocked ? "btn btn-secondary btn-sm" : "btn btn-danger btn-sm";
+          blockBtn.textContent = u.is_blocked ? "Engeli Kaldır" : "Engelle";
+          blockBtn.addEventListener("click", async () => {
+            try {
+              const res = await window.apiFetch(`/api/admin/users/${u.id}/block`, {
+                method: "PATCH",
+                body: JSON.stringify({ is_blocked: !u.is_blocked }),
+              });
+              window.showToast(res.message, "success");
+              await Promise.all([loadUsers(), loadStats()]);
+            } catch (err) {
+              window.showToast(err.message, "error");
+            }
+          });
+          tdActions.appendChild(blockBtn);
+        } else {
+          tdActions.textContent = "Mevcut Oturum";
+        }
+
+        tr.append(tdId, tdName, tdEmail, tdRole, tdStatus, tdActions);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadVideos() {
+      const data = await window.apiFetch("/api/admin/videos");
+      const tbody = document.getElementById("admin-videos-tbody");
+      tbody.innerHTML = "";
+
+      if (data.videos.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.textContent = "Henüz yüklenmiş video yok.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      data.videos.forEach((v) => {
+        const tr = document.createElement("tr");
+
+        const tdId = document.createElement("td");
+        tdId.textContent = String(v.id);
+
+        const tdTitle = document.createElement("td");
+        const link = document.createElement("a");
+        link.href = `/izle/${v.id}`;
+        link.textContent = v.title;
+        link.style.fontWeight = "600";
+        tdTitle.appendChild(link);
+
+        const tdOwner = document.createElement("td");
+        tdOwner.textContent = v.owner_username;
+
+        const tdMeta = document.createElement("td");
+        tdMeta.textContent = `${v.category} • ${v.language_pair}`;
+
+        const tdViews = document.createElement("td");
+        tdViews.textContent = String(v.view_count);
+
+        const tdAct = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-danger btn-sm";
+        delBtn.textContent = "Sil";
+        delBtn.addEventListener("click", async () => {
+          if (!window.confirm(`"${v.title}" videosunu silmek istiyor musunuz?`)) return;
+          try {
+            const res = await window.apiFetch(`/api/admin/videos/${v.id}`, { method: "DELETE" });
+            window.showToast(res.message, "success");
+            await Promise.all([loadVideos(), loadComments(), loadStats()]);
+          } catch (err) {
+            window.showToast(err.message, "error");
+          }
+        });
+        tdAct.appendChild(delBtn);
+
+        tr.append(tdId, tdTitle, tdOwner, tdMeta, tdViews, tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadComments() {
+      const data = await window.apiFetch("/api/admin/comments");
+      const tbody = document.getElementById("admin-comments-tbody");
+      tbody.innerHTML = "";
+
+      if (data.comments.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.textContent = "Henüz yorum yok.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      data.comments.forEach((c) => {
+        const tr = document.createElement("tr");
+
+        const tdId = document.createElement("td");
+        tdId.textContent = String(c.id);
+
+        const tdAuthor = document.createElement("td");
+        tdAuthor.textContent = c.author_username;
+
+        const tdVideo = document.createElement("td");
+        const vLink = document.createElement("a");
+        vLink.href = `/izle/${c.video_id}`;
+        vLink.textContent = c.video_title;
+        tdVideo.appendChild(vLink);
+
+        const tdContent = document.createElement("td");
+        tdContent.textContent = c.content;
+
+        const tdAct = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-danger btn-sm";
+        delBtn.textContent = "Kaldır";
+        delBtn.addEventListener("click", async () => {
+          try {
+            const res = await window.apiFetch(`/api/admin/comments/${c.id}`, { method: "DELETE" });
+            window.showToast(res.message, "success");
+            await Promise.all([loadComments(), loadStats()]);
+          } catch (err) {
+            window.showToast(err.message, "error");
+          }
+        });
+        tdAct.appendChild(delBtn);
+
+        tr.append(tdId, tdAuthor, tdVideo, tdContent, tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    Promise.all([loadStats(), loadUsers(), loadVideos(), loadComments()]).catch((err) => {
+      window.showToast(err.message || "Yönetim verileri yüklenemedi.", "error");
+    });
+  });
+</script>
+{% endblock %}

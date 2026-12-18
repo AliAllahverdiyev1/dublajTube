@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "components/video_card.html" import render_video_card %}
+
+{% block title %}DublajTube — Ana Sayfa{% endblock %}
+
+{% block content %}
+  <!-- Kategori ve Dil Çifti Filtreleri -->
+  <section class="filter-bar" aria-label="Video Filtreleri">
+    <div class="category-chips">
+      <a href="/?{% if search_query %}q={{ search_query|urlencode }}&{% endif %}{% if selected_lang != 'Tümü' %}dil={{ selected_lang|urlencode }}{% endif %}"
+         class="chip {% if selected_category == 'Tümü' %}active{% endif %}">Tümü</a>
+      {% for cat in categories %}
+        <a href="/?kategori={{ cat|urlencode }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if selected_lang != 'Tümü' %}&dil={{ selected_lang|urlencode }}{% endif %}"
+           class="chip {% if selected_category == cat %}active{% endif %}">{{ cat }}</a>
+      {% endfor %}
+    </div>
+
+    <form method="get" action="/" style="display:flex; gap:8px; align-items:center;">
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      {% if selected_category != 'Tümü' %}<input type="hidden" name="kategori" value="{{ selected_category }}">{% endif %}
+      <select name="dil" class="form-control" style="width:auto; padding:7px 12px; border-radius:999px;" onchange="this.form.submit()" aria-label="Dil çiftine göre filtrele">
+        <option value="Tümü" {% if selected_lang == 'Tümü' %}selected{% endif %}>Tüm Diller</option>
+        {% for lp in language_pairs %}
+          <option value="{{ lp }}" {% if selected_lang == lp %}selected{% endif %}>{{ lp }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </section>
+
+  {% if is_filtered %}
+    <div class="section-heading">
+      <h2>
+        Arama ve Filtre Sonuçları
+        {% if search_query %} — "{{ search_query }}"{% endif %}
+      </h2>
+      <a href="/" class="btn btn-ghost btn-sm">Filtreleri Temizle</a>
+    </div>
+  {% else %}
+    {% if recommended_videos %}
+      <div class="section-heading">
+        <h2>Önerilen Videolar</h2>
+        <a href="/kesfet" class="btn btn-ghost btn-sm">Tümünü Keşfet</a>
+      </div>
+      <div class="video-grid">
+        {% for video in recommended_videos %}
+          {{ render_video_card(video) }}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="section-heading">
+      <h2>Son Yüklenenler</h2>
+    </div>
+  {% endif %}
+
+  {% if latest_videos %}
+    <div class="video-grid">
+      {% for video in latest_videos %}
+        {{ render_video_card(video) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>Henüz gösterilecek video bulunamadı</h3>
+      <p>
+        {% if is_filtered %}
+          Seçtiğiniz arama veya kategori filtresine uygun video yok.
+        {% else %}
+          Platforma ilk videoyu yükleyerek topluluğu başlatabilirsiniz!
+        {% endif %}
+      </p>
+      {% if current_user %}
+        <a href="/yukle" class="btn btn-primary">İlk Videonu Yükle</a>
+      {% else %}
+        <a href="/kayit" class="btn btn-primary">Ücretsiz Hesap Oluştur</a>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

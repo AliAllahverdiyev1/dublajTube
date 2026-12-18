@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{{ error_title }} — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="empty-state" style="max-width:560px; margin:40px auto;">
+    <h2 style="margin-top:0;">{{ error_title }}</h2>
+    <p>{{ error_message }}</p>
+    <a href="/" class="btn btn-primary">Ana Sayfaya Dön</a>
+  </div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "components/video_card.html" import render_video_card %}
+
+{% block title %}Beğenilen Videolar — DublajTube{% endblock %}
+
+{% block content %}
+  <div class="section-heading">
+    <h2>Beğenilen Videolar ({{ videos|length }})</h2>
+  </div>
+
+  {% if videos %}
+    <div class="video-grid">
+      {% for video in videos %}
+        {{ render_video_card(video) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>Henüz beğendiğiniz bir video yok</h3>
+      <p>İzlediğiniz videoları beğenerek daha sonra kolayca bulabilirsiniz.</p>
+      <a href="/" class="btn btn-primary">Videoları Keşfet</a>
+    </div>
+  {% endif %}
+{% endblock %}

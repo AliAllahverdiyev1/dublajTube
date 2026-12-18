@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% from "components/video_card.html" import render_video_card %}
+
+{% block title %}{{ channel.username }} — DublajTube Kanalı{% endblock %}
+
+{% block content %}
+  <section class="channel-banner">
+    <div class="channel-identity">
+      <div class="avatar avatar-lg" id="channel-avatar-box">
+        {% if channel.avatar_url %}
+          <img src="{{ channel.avatar_url }}" alt="{{ channel.username }}" id="channel-avatar-img">
+        {% else %}
+          <span id="channel-avatar-initial">{{ channel.username[0]|upper }}</span>
+        {% endif %}
+      </div>
+      <div>
+        <h1 style="margin:0; font-size:1.65rem;" id="channel-username-heading">{{ channel.username }}</h1>
+        <div class="channel-stats-row">
+          <span><strong id="channel-sub-count">{{ channel.subscriber_count }}</strong> abone</span>
+          <span>•</span>
+          <span><strong>{{ channel.video_count }}</strong> video</span>
+          <span>•</span>
+          <span><strong>{{ channel.subscription_count }}</strong> abonelik</span>
+          <span>•</span>
+          <span>Katılım: {{ channel.created_at_str }}</span>
+        </div>
+        <p style="margin:10px 0 0; color:var(--text-secondary); max-width:650px;" id="channel-bio-text">
+          {{ channel.bio if channel.bio else "Bu kanal henüz bir biyografi eklemedi." }}
+        </p>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      {% if is_owner %}
+        <button type="button" class="btn btn-secondary" id="open-profile-modal-btn">Profili Düzenle</button>
+        <a href="/yukle" class="btn btn-primary">Yeni Video Yükle</a>
+      {% elif current_user %}
+        <button
+          type="button"
+          class="btn {% if channel.is_subscribed %}btn-subscribed{% else %}btn-primary{% endif %}"
+          id="channel-subscribe-btn"
+          data-channel-id="{{ channel.id }}"
+        >
+          {% if channel.is_subscribed %}Abone Olundu{% else %}Abone Ol{% endif %}
+        </button>
+      {% else %}
+        <a href="/giris?sonraki=/kanal/{{ channel.username }}" class="btn btn-primary">Abone Olmak İçin Giriş Yap</a>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if is_owner %}
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="tab-videos">Yüklenen Videolar ({{ videos|length }})</button>
+      <button type="button" class="tab-btn" data-tab="tab-subs">Abone Olduğum Kanallar ({{ subscribed_channels|length }})</button>
+    </div>
+  {% else %}
+    <div class="section-heading">
+      <h2>Yüklenen Videolar ({{ videos|length }})</h2>
+    </div>
+  {% endif %}
+
+  <div id="tab-videos" class="channel-tab-pane">
+    {% if videos %}
+      <div class="video-grid">
+        {% for video in videos %}
+          {{ render_video_card(video) }}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>Henüz yüklenmiş video yok</h3>
+        <p>{% if is_owner %}İlk videonuzu yükleyerek kanalınızı canlandırın!{% else %}Bu kanal henüz video paylaşmadı.{% endif %}</p>
+        {% if is_owner %}<a href="/yukle" class="btn btn-primary">Video Yükle</a>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if is_owner %}
+    <div id="tab-subs" class="channel-tab-pane" style="display:none;">
+      {% if subscribed_channels %}
+        <div class="video-grid">
+          {% for sub_ch in subscribed_channels %}
+            <a href="/kanal/{{ sub_ch.username }}" class="panel" style="display:flex; align-items:center; gap:14px;">
+              <span class="avatar">
+                {% if sub_ch.avatar_url %}
+                  <img src="{{ sub_ch.avatar_url }}" alt="{{ sub_ch.username }}">
+                {% else %}
+                  {{ sub_ch.username[0]|upper }}
+                {% endif %}
+              </span>
+              <strong>{{ sub_ch.username }}</strong>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h3>Henüz hiçbir kanala abone değilsiniz</h3>
+          <p>Keşfet sayfasından yeni içerik üreticileri bulabilirsiniz.</p>
+          <a href="/kesfet" class="btn btn-primary">Keşfet</a>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Profil Düzenleme Penceresi -->
+    <div class="modal-backdrop" id="profile-modal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Profili Düzenle</h3>
+          <button type="button" class="icon-btn" id="close-profile-modal-btn" aria-label="Kapat">✕</button>
+        </div>
+
+        <form id="avatar-upload-form" style="margin-bottom:22px; padding-bottom:18px; border-bottom:1px solid var(--border-color);">
+          <div class="form-group">
+            <label class="form-label" for="avatar-file-input">Profil Fotoğrafını Değiştir (JPG, PNG, WebP)</label>
+            <input class="form-control" type="file" id="avatar-file-input" accept="image/jpeg,image/png,image/webp" required>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-sm" id="avatar-upload-btn">Fotoğrafı Yükle</button>
+        </form>
+
+        <form id="profile-edit-form">
+          <div class="form-group">
+            <label class="form-label" for="edit-username">Kullanıcı Adı</label>
+            <input class="form-control" type="text" id="edit-username" value="{{ channel.username }}" minlength="3" maxlength="30" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-bio">Biyografi</label>
+            <textarea class="form-control" id="edit-bio" maxlength="500" placeholder="Kanalınız ve yaptığınız dublajlar hakkında bilgi verin...">{{ channel.bio }}</textarea>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-ghost" id="cancel-profile-modal-btn">İptal</button>
+            <button type="submit" class="btn btn-primary" id="save-profile-btn">Değişiklikleri Kaydet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const subBtn = document.getElementById("channel-subscribe-btn");
+    if (subBtn) {
+      subBtn.addEventListener("click", async () => {
+        const channelId = subBtn.dataset.channelId;
+        subBtn.disabled = true;
+        try {
+          const res = await window.apiFetch(`/api/users/${channelId}/subscribe`, { method: "POST" });
+          document.getElementById("channel-sub-count").textContent = res.subscriber_count;
+          if (res.subscribed) {
+            subBtn.textContent = "Abone Olundu";
+            subBtn.className = "btn btn-subscribed";
+          } else {
+            subBtn.textContent = "Abone Ol";
+            subBtn.className = "btn btn-primary";
+          }
+          window.showToast(res.message, "success");
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          subBtn.disabled = false;
+        }
+      });
+    }
+
+    // Sekmeler (sadece kanal sahibi için)
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".channel-tab-pane").forEach((p) => (p.style.display = "none"));
+        btn.classList.add("active");
+        const target = document.getElementById(btn.dataset.tab);
+        if (target) target.style.display = "block";
+      });
+    });
+
+    // Modal kontrolü
+    const modal = document.getElementById("profile-modal");
+    const openBtn = document.getElementById("open-profile-modal-btn");
+    const closeBtn = document.getElementById("close-profile-modal-btn");
+    const cancelBtn = document.getElementById("cancel-profile-modal-btn");
+
+    function closeModal() {
+      if (modal) modal.classList.remove("open");
+    }
+    if (openBtn && modal) openBtn.addEventListener("click", () => modal.classList.add("open"));
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
+
+    // Profil güncelleme
+    const profileForm = document.getElementById("profile-edit-form");
+    if (profileForm) {
+      profileForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const username = document.getElementById("edit-username").value.trim();
+        const bio = document.getElementById("edit-bio").value.trim();
+        const saveBtn = document.getElementById("save-profile-btn");
+        saveBtn.disabled = true;
+        try {
+          const res = await window.apiFetch("/api/users/me/profile", {
+            method: "PUT",
+            body: JSON.stringify({ username, bio }),
+          });
+          window.showToast(res.message, "success");
+          window.location.href = `/kanal/${encodeURIComponent(res.user.username)}`;
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    }
+
+    // Avatar yükleme
+    const avatarForm = document.getElementById("avatar-upload-form");
+    if (avatarForm) {
+      avatarForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById("avatar-file-input");
+        if (!fileInput.files || !fileInput.files[0]) {
+          window.showToast("Lütfen bir görsel dosyası seçin.", "error");
+          return;
+        }
+        const fd = new FormData();
+        fd.append("avatar_file", fileInput.files[0]);
+        const btn = document.getElementById("avatar-upload-btn");
+        btn.disabled = true;
+        try {
+          const res = await window.apiFetch("/api/users/me/avatar", {
+            method: "POST",
+            body: fd,
+          });
+          window.showToast(res.message, "success");
+          setTimeout(() => window.location.reload(), 450);
+        } catch (err) {
+          window.showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

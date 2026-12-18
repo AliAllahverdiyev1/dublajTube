@@ -28,7 +28,7 @@ def normalize_database_url(database_url: str) -> str:
 
 
 def ensure_users_columns_exist(engine: Engine) -> None:
-    """users tablosunda recovery_pin ve plain_password kolonlarının var olduğundan emin olur.
+    """users tablosunda plain_password kolonunun var olduğundan emin olur.
 
     Render PostgreSQL veya diğer üretim/geliştirme ortamlarında eksik kolonlardan
     kaynaklanan SQLAlchemy ProgrammingError hatalarını önlemek için otomatik ALTER TABLE çalıştırır.
@@ -44,12 +44,6 @@ def ensure_users_columns_exist(engine: Engine) -> None:
             if "plain_password" not in existing_columns:
                 try:
                     conn.execute(text("ALTER TABLE users ADD COLUMN plain_password VARCHAR(255)"))
-                except Exception:
-                    pass
-
-            if "recovery_pin" not in existing_columns:
-                try:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN recovery_pin VARCHAR(20) DEFAULT '000000'"))
                 except Exception:
                     pass
     except Exception:

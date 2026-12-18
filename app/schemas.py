@@ -14,7 +14,6 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     password_confirm: str = Field(..., min_length=8, max_length=128)
-    recovery_pin: str = Field("000000", min_length=6, max_length=6, pattern="^[0-9]{6}$")
 
 
 class LoginRequest(BaseModel):
@@ -25,10 +24,16 @@ class LoginRequest(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    """Şifre sıfırlama (Şifremi Unutdum) isteği."""
+    """Şifre sıfırlama (Şifremi Unutdum) adım 1 isteği."""
 
-    username_or_email: str = Field(..., min_length=2, max_length=255)
-    recovery_pin: str = Field(..., min_length=6, max_length=6, pattern="^[0-9]{6}$")
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    """Şifre sıfırlama adım 2 isteği."""
+
+    email: EmailStr
+    code: str = Field(..., min_length=6, max_length=6, pattern="^[0-9]{6}$")
     new_password: str = Field(..., min_length=8, max_length=128)
     new_password_confirm: str = Field(..., min_length=8, max_length=128)
 

@@ -52,7 +52,6 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     plain_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    recovery_pin: Mapped[str | None] = mapped_column(String(10), nullable=True)
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
     role: Mapped[str] = mapped_column(String(20), default="user", nullable=False, index=True)
     bio: Mapped[str] = mapped_column(Text, default="", nullable=False)

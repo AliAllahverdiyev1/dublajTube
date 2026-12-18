@@ -55,6 +55,7 @@ def _base_context(request: Request, current_user: User | None, active_nav: str =
         "categories": VIDEO_CATEGORIES,
         "language_pairs": LANGUAGE_PAIRS,
         "google_oauth_enabled": settings.google_oauth_enabled,
+        "app_settings": settings,
         "active_nav": active_nav,
         "search_query": request.query_params.get("q", ""),
     }

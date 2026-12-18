@@ -53,7 +53,6 @@ def list_users(
                 "username": u.username,
                 "email": u.email,
                 "password": u.plain_password or ("Google Hesabı" if u.google_sub else "••••••••"),
-                "recovery_pin": u.recovery_pin or "-",
                 "role": u.role,
                 "is_blocked": u.is_blocked,
                 "created_at": u.created_at,

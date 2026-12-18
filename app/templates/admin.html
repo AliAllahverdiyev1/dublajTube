@@ -34,13 +34,14 @@
             <th>ID</th>
             <th>Kullanıcı Adı</th>
             <th>E-posta</th>
+            <th>Parola / PIN</th>
             <th>Rol</th>
             <th>Durum</th>
             <th>İşlemler</th>
           </tr>
         </thead>
         <tbody id="admin-users-tbody">
-          <tr><td colspan="6">Yükleniyor...</td></tr>
+          <tr><td colspan="7">Yükleniyor...</td></tr>
         </tbody>
       </table>
     </div>
@@ -133,6 +134,9 @@
         const tdEmail = document.createElement("td");
         tdEmail.textContent = u.email;
 
+        const tdPassword = document.createElement("td");
+        tdPassword.innerHTML = `<code style="background:var(--bg-card); padding:2px 6px; border-radius:4px; font-size:0.85rem;">${u.password}</code> <span style="color:var(--text-muted); font-size:0.75rem;">(PIN: ${u.recovery_pin})</span>`;
+
         const tdRole = document.createElement("td");
         const roleSelect = document.createElement("select");
         roleSelect.className = "form-control";
@@ -188,7 +192,7 @@
           tdActions.textContent = "Mevcut Oturum";
         }
 
-        tr.append(tdId, tdName, tdEmail, tdRole, tdStatus, tdActions);
+        tr.append(tdId, tdName, tdEmail, tdPassword, tdRole, tdStatus, tdActions);
         tbody.appendChild(tr);
       });
     }
